@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+
+<meta charset="utf-8">
+<title>TutorGS Map V12</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+}
+
+#map{
+height:100vh;
+}
+
+#searchPanel{
+
+position:absolute;
+
+top:20px;
+left:50%;
+
+transform:translateX(-50%);
+
+z-index:999;
+
+width:540px;
+
+}
+
+#searchBox{
+
+width:100%;
+
+padding:14px 55px 14px 18px;
+
+border-radius:32px;
+
+border:none;
+
+outline:none;
+
+font-size:16px;
+
+box-shadow:0 3px 12px rgba(0,0,0,0.25);
+
+}
+
+#searchBtn{
+
+position:absolute;
+
+right:6px;
+top:6px;
+
+width:42px;
+height:42px;
+
+border:none;
+
+background:#1a73e8;
+
+color:white;
+
+border-radius:50%;
+
+cursor:pointer;
+
+font-size:18px;
+
+}
+
+#suggestions{
+
+margin-top:6px;
+
+background:white;
+
+border-radius:12px;
+
+box-shadow:0 4px 14px rgba(0,0,0,0.25);
+
+max-height:320px;
+
+overflow-y:auto;
+
+}
+
+.item{
+
+padding:12px;
+
+border-bottom:1px solid #eee;
+
+cursor:pointer;
+
+font-size:14px;
+
+}
+
+.item:hover{
+
+background:#f5f5f5;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="searchPanel">
+
+<input id="searchBox"
+placeholder="Tìm địa chỉ, trường học, bệnh viện...">
+
+<button id="searchBtn">🔍</button>
+
+<div id="suggestions"></div>
+
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+/* MAP */
+
+let map=L.map("map").setView([10.7769,106.7009],12)
+
+L.tileLayer(
+"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+{maxZoom:19}
+).addTo(map)
+
+let marker
+
+const input=document.getElementById("searchBox")
+const suggestions=document.getElementById("suggestions")
+
+let debounce
+
+/* SMART QUERY */
+
+function smartQuery(q){
+
+q=q.trim()
+
+if(/^\d+$/.test(q)){
+
+return q+" Hồ Chí Minh"
+
+}
+
+return q+" Hồ Chí Minh"
+
+}
+
+/* SEARCH */
+
+async function searchLocation(q){
+
+let query=smartQuery(q)
+
+let photon=`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=5`
+
+let nominatim=`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`
+
+let [r1,r2]=await Promise.all([
+fetch(photon),
+fetch(nominatim)
+])
+
+let photonData=await r1.json()
+let nomData=await r2.json()
+
+suggestions.innerHTML=""
+
+/* PHOTON */
+
+photonData.features.forEach(place=>{
+
+let name=place.properties.name || place.properties.street || ""
+
+let div=document.createElement("div")
+
+div.className="item"
+
+div.innerText=name
+
+div.onclick=()=>{
+
+goPlace(
+place.geometry.coordinates[1],
+place.geometry.coordinates[0]
+)
+
+}
+
+suggestions.appendChild(div)
+
+})
+
+/* NOMINATIM */
+
+nomData.forEach(place=>{
+
+let div=document.createElement("div")
+
+div.className="item"
+
+div.innerText=place.display_name
+
+div.onclick=()=>{
+
+goPlace(place.lat,place.lon)
+
+}
+
+suggestions.appendChild(div)
+
+})
+
+}
+
+/* GO MAP */
+
+function goPlace(lat,lng){
+
+if(marker) map.removeLayer(marker)
+
+marker=L.marker([lat,lng]).addTo(map)
+
+map.setView([lat,lng],17)
+
+suggestions.innerHTML=""
+
+}
+
+/* AUTOCOMPLETE */
+
+input.addEventListener("input",()=>{
+
+clearTimeout(debounce)
+
+let q=input.value
+
+if(q.length<1){
+
+suggestions.innerHTML=""
+return
+
+}
+
+debounce=setTimeout(()=>{
+
+searchLocation(q)
+
+},150)
+
+})
+
+/* ENTER */
+
+input.addEventListener("keypress",(e)=>{
+
+if(e.key==="Enter"){
+
+searchLocation(input.value)
+
+}
+
+})
+
+/* BUTTON */
+
+document.getElementById("searchBtn").onclick=()=>{
+
+searchLocation(input.value)
+
+}
+
+</script>
+
+</body>
+</html>
